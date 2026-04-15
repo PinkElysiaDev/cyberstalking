@@ -1,8 +1,7 @@
 {
   "name": "koishi-plugin-cyberstalking",
   "description": "A little cyberstalking plugin with native compatibility for multi-bot-controller. I'll keep watching you... always...",
-  "description_zh": "一款视奸小插件，原生兼容multi-bot-controller插件。我会一直看着你……一直……",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "main": "lib/index.js",
   "typings": "lib/index.d.ts",
   "files": [
@@ -17,5 +16,11 @@
   ],
   "peerDependencies": {
     "koishi": "^4.18.7"
+  },
+  "koishi": {
+    "description": {
+      "en": "A little cyberstalking plugin with native compatibility for multi-bot-controller. I'll keep watching you... always...",
+      "zh": "一款视奸小插件，原生兼容multi-bot-controller插件。我会一直看着你……一直……"
+    }
   }
 }

@@ -5,6 +5,7 @@ import type {
   Config as CyberstalkingConfig,
   CyberstalkingRule,
   DestinationConfig,
+  RegexFilterConfig,
   TargetPairConfig,
 } from './types'
 
@@ -26,10 +27,19 @@ const createDestinationSchema = (): Schema<DestinationConfig> => {
 
 const createTargetSchema = (): Schema<TargetPairConfig> => {
   return Schema.object({
-    groupId: Schema.string().description('群聊 ID'),
-    userIds: Schema.string()
+    groupIds: Schema.string().default(''),
+    userIds: Schema.string().default(''),
+  })
+}
+
+const createRegexFilterSchema = (): Schema<RegexFilterConfig> => {
+  return Schema.object({
+    enabled: Schema.boolean()
+      .default(true)
+      .description('启用'),
+    pattern: Schema.string()
       .default('')
-      .description('目标用户，格式如 <123><456>，留空表示该群所有用户'),
+      .description('正则表达式'),
   })
 }
 
@@ -44,7 +54,15 @@ const createRuleSchema = (): Schema<CyberstalkingRule> => {
     targets: Schema.array(createTargetSchema())
       .role('table')
       .default([])
-      .description('监听目标列表'),
+      .description(
+        '监听目标列表。目标群使用 <123><456> 格式配置多个群；目标用户使用 <123><456> 格式配置多个用户；目标用户留空表示这些群中的所有用户。',
+      ),
+    regexFilters: Schema.array(createRegexFilterSchema())
+      .role('table')
+      .default([])
+      .description(
+        '正则过滤规则列表。按顺序匹配，命中任意一条已启用规则即通过；留空表示不启用正则过滤。具体过滤写法请参考 README。',
+      ),
     destinations: Schema.array(createDestinationSchema())
       .role('table')
       .default([])

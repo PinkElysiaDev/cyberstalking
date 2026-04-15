@@ -1,6 +1,6 @@
 import type { Session, h } from 'koishi'
 
-const TARGET_USER_ID_REGEX = /<([^<>]+)>|<([^<>]+)>/g
+const BRACKET_ID_REGEX = /<([^<>]+)>/g
 
 export function getBotId(platform?: string, selfId?: string) {
   return `${platform ?? ''}:${selfId ?? ''}`
@@ -21,13 +21,13 @@ export function computeDelayMs(baseDelaySeconds: number, jitterPercent: number) 
   return Math.round(baseMs * factor)
 }
 
-export function parseTargetUserIds(input: string): string[] | null {
+export function parseBracketIds(input: string): string[] | null {
   const trimmed = input.trim()
   if (!trimmed) return null
 
   const result: string[] = []
-  for (const match of trimmed.matchAll(TARGET_USER_ID_REGEX)) {
-    const id = (match[1] || match[2] || '').trim()
+  for (const match of trimmed.matchAll(BRACKET_ID_REGEX)) {
+    const id = (match[1] || '').trim()
     if (id) result.push(id)
   }
 

@@ -4,14 +4,20 @@ export interface DestinationConfig {
 }
 
 export interface TargetPairConfig {
-  groupId: string
+  groupIds: string
   userIds: string
+}
+
+export interface RegexFilterConfig {
+  enabled: boolean
+  pattern: string
 }
 
 export interface CyberstalkingRule {
   enabled: boolean
   name: string
   targets: TargetPairConfig[]
+  regexFilters: RegexFilterConfig[]
   destinations: DestinationConfig[]
   template: string
 }

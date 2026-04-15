@@ -4,6 +4,7 @@ import type {
   BotRuleConfig,
   Config as CyberstalkingConfig,
   CyberstalkingRule,
+  RegexFilterConfig,
   TemplateContext,
 } from './types'
 import { renderTemplate } from './template'
@@ -13,7 +14,7 @@ import {
   getBotId,
   getTargetGroupName,
   getTargetUserName,
-  parseTargetUserIds,
+  parseBracketIds,
   previewMessage,
 } from './utils'
 
@@ -78,8 +79,53 @@ export function apply(ctx: Context, config: CyberstalkingConfig) {
     return undefined
   }
 
+  const matchRegexFilters = (
+    ruleName: string,
+    regexFilters: RegexFilterConfig[],
+    content: string,
+  ) => {
+    const activeFilters = regexFilters.filter(
+      (filter) => filter.enabled && filter.pattern.trim(),
+    )
+
+    if (!activeFilters.length) {
+      verboseLog(
+        `[regex-scan] ${ruleName}: skipped, no active regex filters, pass directly`,
+      )
+      return true
+    }
+
+    for (let index = 0; index < activeFilters.length; index++) {
+      const filter = activeFilters[index]
+
+      try {
+        const regex = new RegExp(filter.pattern)
+        const matched = regex.test(content)
+
+        verboseLog(
+          `[regex-scan] ${ruleName}: filter ${index + 1}/${activeFilters.length}, pattern=${JSON.stringify(filter.pattern)}, content=${JSON.stringify(content)}, matched=${matched}`,
+        )
+
+        if (matched) {
+          verboseLog(
+            `[regex-scan] ${ruleName}: passed by filter ${index + 1}`,
+          )
+          return true
+        }
+      } catch (error) {
+        verboseLog(
+          `[regex-scan] ${ruleName}: invalid regex at filter ${index + 1}, pattern=${JSON.stringify(filter.pattern)}, error=${error instanceof Error ? error.message : String(error)}`,
+        )
+      }
+    }
+
+    verboseLog(`[regex-scan] ${ruleName}: all regex filters missed`)
+    return false
+  }
+
   const isRuleMatched = (session: Session, rule: CyberstalkingRule) => {
     const ruleName = rule.name || '(unnamed)'
+    const content = extractTextContent(session)
 
     if (!rule.enabled) {
       verboseLog(`[rule-scan] ${ruleName}: skipped, rule disabled`)
@@ -103,7 +149,17 @@ export function apply(ctx: Context, config: CyberstalkingConfig) {
       return false
     }
 
-    const target = rule.targets.find((item) => item.groupId === session.guildId)
+    const target = rule.targets.find((item) => {
+      const parsedGroupIds = parseBracketIds(item.groupIds)
+      const guildMatched = !!parsedGroupIds?.includes(session.guildId!)
+
+      verboseLog(
+        `[target-scan] ${ruleName}: rawGroupIds="${item.groupIds}", parsedGroupIds=${parsedGroupIds ? parsedGroupIds.join(',') : '(invalid or empty)'}, currentGuild=${session.guildId}, guildMatched=${guildMatched}`,
+      )
+
+      return guildMatched
+    })
+
     if (!target) {
       verboseLog(
         `[rule-scan] ${ruleName}: skipped, no target matched guild=${session.guildId}`,
@@ -111,24 +167,40 @@ export function apply(ctx: Context, config: CyberstalkingConfig) {
       return false
     }
 
-    const parsedUserIds = parseTargetUserIds(target.userIds)
+    const parsedUserIds = parseBracketIds(target.userIds)
 
     verboseLog(
-      `[rule-scan] ${ruleName}: target matched guild=${target.groupId}, rawUserIds="${target.userIds}", parsedUserIds=${parsedUserIds ? parsedUserIds.join(',') : '(all users)'}, currentUser=${session.userId}`,
+      `[target-scan] ${ruleName}: matched target row, rawUserIds="${target.userIds}", parsedUserIds=${parsedUserIds ? parsedUserIds.join(',') : '(all users)'}, currentUser=${session.userId}`,
     )
+
+    if (parsedUserIds && !parsedUserIds.includes(session.userId)) {
+      verboseLog(
+        `[rule-scan] ${ruleName}: skipped, current user is not in target user list`,
+      )
+      return false
+    }
 
     if (!parsedUserIds) {
       verboseLog(
-        `[rule-scan] ${ruleName}: matched, target user list empty means all users in guild`,
+        `[rule-scan] ${ruleName}: target user list empty means all users in matched guilds`,
       )
-      return true
     }
 
-    const matched = parsedUserIds.includes(session.userId)
-    verboseLog(
-      `[rule-scan] ${ruleName}: userMatched=${matched}, destinations=${rule.destinations.length}`,
+    const regexMatched = matchRegexFilters(
+      ruleName,
+      rule.regexFilters,
+      content,
     )
-    return matched
+
+    if (!regexMatched) {
+      verboseLog(`[rule-scan] ${ruleName}: skipped, regex filters not matched`)
+      return false
+    }
+
+    verboseLog(
+      `[rule-scan] ${ruleName}: matched, destinations=${rule.destinations.length}`,
+    )
+    return true
   }
 
   const buildTemplateContext = async (
@@ -163,7 +235,9 @@ export function apply(ctx: Context, config: CyberstalkingConfig) {
     )
 
     if (!session.guildId || !session.userId) {
-      verboseLog('[receive] skipped, current message is not a valid guild user message')
+      verboseLog(
+        '[receive] skipped, current message is not a valid guild user message',
+      )
       return next()
     }
 
