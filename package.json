@@ -1,7 +1,7 @@
 {
   "name": "koishi-plugin-cyberstalking",
   "description": "A little cyberstalking plugin with native compatibility for multi-bot-controller. I'll keep watching you... always...",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "main": "lib/index.js",
   "typings": "lib/index.d.ts",
   "files": [
@@ -9,6 +9,14 @@
     "dist"
   ],
   "license": "MIT",
+  "homepage": "https://github.com/PinkElysiaDev/cyberstalking#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PinkElysiaDev/cyberstalking.git"
+  },
+  "bugs": {
+    "url": "https://github.com/PinkElysiaDev/cyberstalking/issues"
+  },
   "keywords": [
     "chatbot",
     "koishi",
